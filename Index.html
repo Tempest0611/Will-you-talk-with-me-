@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Will you talk with me?</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root {
+      --bg1: #f2b1f9;
+      --bg2: #f6aefb;
+      --card: #ffffffcc;
+      --yes: #ff3b7a;
+      --yesHover: #ff1f68;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at top, var(--bg2), var(--bg1));
+      font-family: 'Nunito', sans-serif;
+      overflow: hidden;
+      padding: 16px;
+    }
+
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    .card {
+      width: min(720px, 92vw);
+      padding: 26px 22px 30px;
+      background: var(--card);
+      backdrop-filter: blur(10px);
+      border-radius: 28px;
+      text-align: center;
+      box-shadow: 0 18px 60px rgba(0,0,0,.15);
+    }
+
+    /* ===== DOG SVG ===== */
+    .dog-wrap {
+      width: min(240px, 72vw);
+      margin: 0 auto 8px;
+      display: block;
+      position: relative;
+      cursor: default;
+    }
+
+    .dog-svg {
+      width: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 10px 14px rgba(0,0,0,.13));
+    }
+
+    /* Tail wag: sweeps LEFT and RIGHT from the base */
+    @keyframes wagTail {
+      0%   { transform: rotate(-30deg); }
+      50%  { transform: rotate(30deg); }
+      100% { transform: rotate(-30deg); }
+    }
+
+    #dogTail {
+      /* pivot at tail root on the right side of the body */
+      transform-origin: 148px 140px;
+      animation: wagTail 0.55s ease-in-out infinite;
+    }
+
+    /* Ears wiggle on alert */
+    @keyframes wiggleEar {
+      0%,100% { transform: rotate(0deg); }
+      25%      { transform: rotate(-18deg); }
+      75%      { transform: rotate(12deg); }
+    }
+
+    .dog-svg.alert #earLeft  { transform-origin: 60px 55px; animation: wiggleEar 0.4s ease-in-out 2; }
+    .dog-svg.alert #earRight { transform-origin: 130px 55px; animation: wiggleEar 0.4s ease-in-out 2 0.1s; }
+
+    /* Eyes widen on alert */
+    @keyframes eyePop {
+      0%,100% { r: 9; }
+      50%      { r: 13; }
+    }
+    .dog-svg.alert .eye { animation: eyePop 0.3s ease-in-out 2; }
+
+    /* Jump on YES */
+    @keyframes dogJump {
+      0%   { transform: translateY(0) rotate(0deg); }
+      20%  { transform: translateY(-28px) rotate(-6deg); }
+      40%  { transform: translateY(-44px) rotate(6deg); }
+      55%  { transform: translateY(-22px) rotate(-3deg); }
+      70%  { transform: translateY(-36px) rotate(4deg); }
+      85%  { transform: translateY(-12px) rotate(0deg); }
+      100% { transform: translateY(0) rotate(0deg); }
+    }
+
+    .dog-wrap.jumping .dog-svg {
+      animation: dogJump 0.85s cubic-bezier(.36,.07,.19,.97) forwards;
+    }
+
+    /* Fast-wag on YES */
+    .dog-wrap.jumping #dogTail {
+      animation: wagTail 0.18s ease-in-out infinite !important;
+    }
+
+    /* Tongue drop on YES */
+    #tongue {
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .dog-wrap.jumping #tongue { opacity: 1; }
+
+    /* Speech bubble */
+    #bubble {
+      position: absolute;
+      top: -28px;
+      right: -30px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-family: 'Nunito', sans-serif;
+      font-weight: 700;
+      color: #ff3b7a;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,.12);
+      opacity: 0;
+      transform: scale(0.7) translateY(6px);
+      transform-origin: bottom left;
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+    }
+    #bubble::after {
+      content: '';
+      position: absolute;
+      bottom: -7px;
+      left: 18px;
+      border: 7px solid transparent;
+      border-top-color: #fff;
+      border-bottom: 0;
+    }
+    .dog-svg.alert ~ #bubble,
+    .dog-wrap:has(.dog-svg.alert) #bubble {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    h1 {
+      font-family: 'Fredoka One', cursive;
+      font-size: clamp(24px, 4vw, 42px);
+      margin: 12px 0 18px;
+      color: #2d1b4e;
+      letter-spacing: .5px;
+    }
+
+    .button-zone {
+      position: relative;
+      width: min(520px, 92%);
+      height: 150px;
+      margin: 0 auto;
+      touch-action: none;
+    }
+
+    button {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 16px 28px;
+      font-size: 18px;
+      font-weight: 900;
+      font-family: 'Nunito', sans-serif;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(0,0,0,.14);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform .12s ease, background .12s ease, box-shadow .12s;
+    }
+
+    #yesBtn {
+      left: 18%;
+      background: var(--yes);
+      color: #fff;
+    }
+    #yesBtn:hover {
+      background: var(--yesHover);
+      box-shadow: 0 14px 30px rgba(255,59,122,.4);
+    }
+
+    #noBtn {
+      left: 62%;
+      background: #e5e7eb;
+      color: #111827;
+    }
+
+    .hint {
+      margin-top: 10px;
+      font-size: 13px;
+      opacity: .65;
+      font-weight: 700;
+    }
+
+    .result {
+      display: none;
+      margin-top: 14px;
+      animation: pop .35s ease;
+    }
+
+    .result h2 {
+      font-family: 'Fredoka One', cursive;
+      font-size: clamp(30px, 4.5vw, 46px);
+      margin: 10px 0;
+      color: #ff3b7a;
+    }
+
+    .fireworks {
+      width: min(340px, 90vw);
+      margin: 0 auto;
+      display: block;
+      border-radius: 16px;
+    }
+
+    @keyframes pop {
+      from { transform: scale(.94); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="confettiCanvas"></canvas>
+
+  <main class="card">
+
+    <!-- ===== CUTE DOG SVG ===== -->
+    <div class="dog-wrap" id="dogWrap">
+      <svg class="dog-svg" id="dogSvg" viewBox="0 0 200 230" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="bodyGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f7c87e"/>
+            <stop offset="1" stop-color="#e8a84c"/>
+          </linearGradient>
+          <linearGradient id="earGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e8a84c"/>
+            <stop offset="1" stop-color="#d4873a"/>
+          </linearGradient>
+          <radialGradient id="bellyGrad" cx="50%" cy="50%">
+            <stop offset="0" stop-color="#fff4e0"/>
+            <stop offset="1" stop-color="#f7c87e"/>
+          </radialGradient>
+        </defs>
+
+        <!-- TAIL — rooted at right side of body, wags left/right -->
+        <g id="dogTail">
+          <path d="M152 138 Q170 115 165 90 Q162 76 155 80 Q148 84 148 100 Q148 120 145 140 Z"
+                fill="#e8a84c"/>
+          <ellipse cx="163" cy="86" rx="7" ry="6" fill="#d4873a"/>
+        </g>
+
+        <!-- BODY -->
+        <ellipse cx="100" cy="148" rx="56" ry="44" fill="url(#bodyGrad)"/>
+
+        <!-- BELLY -->
+        <ellipse cx="100" cy="155" rx="30" ry="26" fill="url(#bellyGrad)"/>
+
+        <!-- FRONT LEGS -->
+        <rect x="66" y="175" width="20" height="30" rx="10" fill="#e8a84c"/>
+        <rect x="114" y="175" width="20" height="30" rx="10" fill="#e8a84c"/>
+
+        <!-- PAWS -->
+        <ellipse cx="76" cy="206" rx="12" ry="8" fill="#d4873a"/>
+        <ellipse cx="124" cy="206" rx="12" ry="8" fill="#d4873a"/>
+
+        <!-- LEFT EAR -->
+        <g id="earLeft">
+          <path d="M55 75 Q38 40 50 22 Q60 8 72 28 Q80 44 72 72 Z" fill="url(#earGrad)"/>
+          <path d="M60 70 Q48 44 56 30 Q62 20 68 34 Q74 48 70 68 Z" fill="#d4873a" opacity=".4"/>
+        </g>
+
+        <!-- RIGHT EAR -->
+        <g id="earRight">
+          <path d="M145 75 Q162 40 150 22 Q140 8 128 28 Q120 44 128 72 Z" fill="url(#earGrad)"/>
+          <path d="M140 70 Q152 44 144 30 Q138 20 132 34 Q126 48 130 68 Z" fill="#d4873a" opacity=".4"/>
+        </g>
+
+        <!-- HEAD -->
+        <circle cx="100" cy="88" r="52" fill="url(#bodyGrad)"/>
+
+        <!-- FACE PATCH -->
+        <ellipse cx="100" cy="104" rx="28" ry="22" fill="#fff4e0"/>
+
+        <!-- EYES -->
+        <circle class="eye" cx="82" cy="80" r="9" fill="#1a0a00"/>
+        <circle class="eye" cx="118" cy="80" r="9" fill="#1a0a00"/>
+        <!-- Eye shine -->
+        <circle cx="86" cy="76" r="3.5" fill="#fff"/>
+        <circle cx="122" cy="76" r="3.5" fill="#fff"/>
+        <!-- Inner pupil -->
+        <circle cx="82" cy="81" r="5" fill="#3d1c00"/>
+        <circle cx="118" cy="81" r="5" fill="#3d1c00"/>
+
+        <!-- NOSE -->
+        <ellipse cx="100" cy="100" rx="11" ry="8" fill="#2d1200"/>
+        <ellipse cx="97" cy="98" rx="3.5" ry="2.5" fill="#fff" opacity=".4"/>
+
+        <!-- MOUTH -->
+        <path d="M93 110 Q100 118 107 110" stroke="#2d1200" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+
+        <!-- TONGUE (hidden, shows on YES) -->
+        <g id="tongue">
+          <ellipse cx="100" cy="120" rx="9" ry="12" fill="#ff7aab"/>
+          <line x1="100" y1="112" x2="100" y2="128" stroke="#ff3b7a" stroke-width="2"/>
+        </g>
+
+        <!-- BLUSH -->
+        <ellipse cx="72" cy="96" rx="10" ry="7" fill="#ffb3c6" opacity=".55"/>
+        <ellipse cx="128" cy="96" rx="10" ry="7" fill="#ffb3c6" opacity=".55"/>
+
+      </svg>
+      <!-- Speech bubble (shown when alert) -->
+      <div id="bubble">Nooo!! Pick YES!</div>
+    </div>
+
+    <h1>Meenu, Will you talk with me?</h1>
+
+    <section class="button-zone" id="zone">
+      <button id="yesBtn">Yes</button>
+      <button id="noBtn">No</button>
+    </section>
+
+    <div class="hint" id="hint">Looks like "No" has other plans 😈</div>
+
+    <section class="result" id="result">
+      <h2>YAY! 🎉</h2>
+      <img
+        class="fireworks"
+        src="https://media3.giphy.com/media/v1.Y2lkPTc5MGI3NjExYmUyeXR1N3JyMXB4d3l0MWtnYzV2cDg1aTFrZHlvZW51bDBoNW10YSZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/5VzBNaOoVMnBvM5qrB/giphy.gif"
+        alt="Fireworks"
+      />
+    </section>
+  </main>
+
+  <script>
+    const zone    = document.getElementById("zone");
+    const yesBtn  = document.getElementById("yesBtn");
+    const noBtn   = document.getElementById("noBtn");
+    const result  = document.getElementById("result");
+    const hint    = document.getElementById("hint");
+    const dogSvg  = document.getElementById("dogSvg");
+    const dogWrap = document.getElementById("dogWrap");
+    const bubble  = document.getElementById("bubble");
+
+    /* ---------- CONFETTI ---------- */
+    const confettiCanvas = document.getElementById("confettiCanvas");
+
+    function resizeConfettiCanvas() {
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      confettiCanvas.width  = Math.floor(window.innerWidth  * dpr);
+      confettiCanvas.height = Math.floor(window.innerHeight * dpr);
+      confettiCanvas.style.width  = "100vw";
+      confettiCanvas.style.height = "100vh";
+    }
+
+    resizeConfettiCanvas();
+    window.addEventListener("resize", resizeConfettiCanvas);
+    window.addEventListener("orientationchange", () => setTimeout(resizeConfettiCanvas, 150));
+
+    const confettiInstance = confetti.create(confettiCanvas, { resize: false, useWorker: true });
+
+    function fullScreenConfetti() {
+      const end = Date.now() + 1800;
+      (function frame() {
+        confettiInstance({
+          particleCount: 12,
+          spread: 90,
+          startVelocity: 45,
+          ticks: 180,
+          origin: { x: Math.random(), y: Math.random() * 0.3 }
+        });
+        if (Date.now() < end) requestAnimationFrame(frame);
+      })();
+      setTimeout(() => {
+        confettiInstance({
+          particleCount: 320,
+          spread: 140,
+          startVelocity: 62,
+          ticks: 230,
+          origin: { x: 0.5, y: 0.52 }
+        });
+      }, 280);
+    }
+
+    /* ---------- DOG ALERT (near No) ---------- */
+    let alertTimeout;
+    function triggerDogAlert() {
+      dogSvg.classList.add("alert");
+      bubble.style.opacity = "1";
+      bubble.style.transform = "scale(1) translateY(0)";
+      clearTimeout(alertTimeout);
+      alertTimeout = setTimeout(() => {
+        dogSvg.classList.remove("alert");
+        bubble.style.opacity = "0";
+        bubble.style.transform = "scale(0.7) translateY(6px)";
+      }, 1200);
+    }
+
+    /* ---------- YES BUTTON GROWS ---------- */
+    let yesScale = 1;
+    function growYes() {
+      yesScale = Math.min(2.2, yesScale + 0.1);
+      yesBtn.style.transform = `translateY(-50%) scale(${yesScale})`;
+    }
+
+    /* ---------- NO BUTTON RUNS AWAY ---------- */
+    function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+
+    function moveNo(px, py) {
+      const z = zone.getBoundingClientRect();
+      const b = noBtn.getBoundingClientRect();
+      let dx = (b.left + b.width  / 2) - px;
+      let dy = (b.top  + b.height / 2) - py;
+      let mag = Math.hypot(dx, dy) || 1;
+      dx /= mag; dy /= mag;
+
+      let newLeft = (b.left - z.left) + dx * 150;
+      let newTop  = (b.top  - z.top)  + dy * 150;
+      newLeft = clamp(newLeft, 0, z.width  - b.width);
+      newTop  = clamp(newTop,  0, z.height - b.height);
+
+      noBtn.style.left      = newLeft + "px";
+      noBtn.style.top       = newTop  + "px";
+      noBtn.style.transform = "none";
+
+      growYes();
+      triggerDogAlert(); // dog reacts!
+    }
+
+    zone.addEventListener("pointermove", e => {
+      const b = noBtn.getBoundingClientRect();
+      const d = Math.hypot(
+        (b.left + b.width  / 2) - e.clientX,
+        (b.top  + b.height / 2) - e.clientY
+      );
+      if (d < 140) moveNo(e.clientX, e.clientY);
+    });
+
+    noBtn.addEventListener("click", e => e.preventDefault());
+
+    /* ---------- YES CLICK ---------- */
+    yesBtn.addEventListener("click", () => {
+      // Dog jumps!
+      dogWrap.classList.add("jumping");
+
+      setTimeout(() => {
+        zone.style.display   = "none";
+        hint.style.display   = "none";
+        result.style.display = "block";
+        resizeConfettiCanvas();
+        fullScreenConfetti();
+      }, 400);
+    });
+  </script>
+</body>
+</html>
